@@ -1,0 +1,67 @@
+{
+  "manifest_version": 3,
+  "name": "XIRUS-JobHarvest-PRO",
+  "version": "1.0.0",
+  "description": "Neural CV Matcher & Cyberpunk Outreach Synthesizer for LinkedIn, Indeed, and Wellfound.",
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting",
+    "downloads"
+  ],
+  "host_permissions": [
+    "https://*.linkedin.com/*",
+    "https://*.indeed.com/*",
+    "https://*.wellfound.com/*"
+  ],
+  "background": {
+    "service_worker": "background/service-worker.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "XIRUS-JobHarvest-PRO HUD",
+    "default_icon": {
+      "16": "assets/icons/icon16.png",
+      "48": "assets/icons/icon48.png",
+      "128": "assets/icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "assets/icons/icon16.png",
+    "48": "assets/icons/icon48.png",
+    "128": "assets/icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.linkedin.com/jobs/*",
+        "https://*.indeed.com/*",
+        "https://*.wellfound.com/*"
+      ],
+      "js": [
+        "lib/csv-engine.js",
+        "content/parser/dom-heuristics.js",
+        "content/parser/gap-analyzer.js",
+        "content/synthesis/outreach-engine.js",
+        "content/adapters/linkedin-adapter.js",
+        "content/adapters/indeed-adapter.js",
+        "content/hud-styles.js",
+        "content/hud-overlay.js",
+        "content/scraper-core.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "assets/icons/*.png"
+      ],
+      "matches": [
+        "https://*.linkedin.com/*",
+        "https://*.indeed.com/*",
+        "https://*.wellfound.com/*"
+      ]
+    }
+  ]
+}

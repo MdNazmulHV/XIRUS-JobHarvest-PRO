@@ -1,0 +1,17 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: |
+          node -e "const m=JSON.parse(require(\"fs\").readFileSync(\"manifest.json\"));if(m.manifest_version!==3)process.exit(1);"
+          mkdir -p dist && zip -r dist/xirus-v1.0.0.zip . -x "*.git*" ".github/*" "dist/*"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xirus-bundle
+          path: dist/xirus-v1.0.0.zip

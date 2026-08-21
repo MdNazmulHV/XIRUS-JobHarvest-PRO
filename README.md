@@ -1,0 +1,14 @@
+# ⚡ XIRUS-JobHarvest-PRO
+> Neural CV Matcher & Cyberpunk Cold Outreach Synthesizer (Chromium MV3 Extension)
+
+## Core Features
+- **01 // Kinetic Harvester**: Anti-bot automated scraping on LinkedIn and Indeed.
+- **02 // Neural CV Matcher**: Tokenized AST parsing for cv.md with ATS fit scoring.
+- **03 // Outreach Synthesizer**: Cold Email and LinkedIn InMail generator.
+- **04 // Cyberpunk HUD**: Isolated Shadow-DOM overlay with live metrics and drag controls.
+- **05 // Data Pipeline**: Client-side RFC-4180 CSV export.
+
+## Installation
+1. Open Chromium, Chrome, or Brave and navigate to `chrome://extensions`.
+2. Enable **Developer mode** in the top-right corner.
+3. Click **Load unpacked** and select the `XIRUS-JobHarvest-PRO` directory.
