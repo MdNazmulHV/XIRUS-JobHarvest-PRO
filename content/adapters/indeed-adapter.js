@@ -1,6 +1,5 @@
 /**
  * XIRUS-JobHarvest-PRO - Indeed DOM Harvester Adapter
- * Architecture: Resilient Multi-Selector Extraction & Split-Pane Observer
  */
 
 class IndeedAdapter {
@@ -9,38 +8,35 @@ class IndeedAdapter {
     this.heuristics = new (window.XirusDOMHeuristics || Object)();
   }
 
-  /**
-   * Verify if current page URL matches Indeed jobs environment.
-   * @param {string} url 
-   * @returns {boolean}
-   */
   isMatch(url = window.location.href) {
-    return /indeed\.com\/(jobs|viewjob|cmp)/i.test(url);
+    return /indeed\.com/i.test(url);
   }
 
-  /**
-   * Retrieve all job cards visible in the main feed.
-   * @returns {Array<HTMLElement>}
-   */
   getJobCards() {
-    const cards = Array.from(document.querySelectorAll([
+    const selectors = [
       "div.job_seen_beacon",
       "div[data-jk]",
       "li.css-5lfssm",
-      "div.cardOutline"
-    ].join(", ")));
+      "div.cardOutline",
+      "div.slider_container",
+      "div.jobsearch-SerpJobCard"
+    ];
 
-    return cards.filter(card => {
+    const elements = Array.from(document.querySelectorAll(selectors.join(", ")));
+    const uniqueCards = [];
+    const seenIds = new Set();
+
+    elements.forEach(card => {
       const id = this.extractJobIdFromCard(card);
-      return id && id.length > 0;
+      if (id && !seenIds.has(id)) {
+        seenIds.add(id);
+        uniqueCards.push(card);
+      }
     });
+
+    return uniqueCards;
   }
 
-  /**
-   * Extract unique Indeed job identifier (jk parameter).
-   * @param {HTMLElement} cardEl 
-   * @returns {string}
-   */
   extractJobIdFromCard(cardEl) {
     if (!cardEl) return "";
     return cardEl.getAttribute("data-jk") ||
@@ -50,11 +46,6 @@ class IndeedAdapter {
            "";
   }
 
-  /**
-   * Extract card preview information.
-   * @param {HTMLElement} cardEl 
-   * @returns {Object}
-   */
   extractCardMetadata(cardEl) {
     const jobId = this.extractJobIdFromCard(cardEl);
     const titleEl = cardEl.querySelector("h2.jobTitle span, a[data-jk] span, .jcs-JobTitle");
@@ -71,29 +62,25 @@ class IndeedAdapter {
     };
   }
 
-  /**
-   * Click card item to reveal full details in the right-hand panel.
-   * @param {HTMLElement} cardEl 
-   */
   async selectJobCard(cardEl) {
-    const clickable = cardEl.querySelector("a.jcs-JobTitle, h2.jobTitle a, a[data-jk]") || cardEl;
+    const clickable = cardEl.querySelector("a.jcs-JobTitle, h2.jobTitle a, a[data-jk], a") || cardEl;
     const oldContainer = document.querySelector("#jobDescriptionText, .jobsearch-JobComponent-description");
     const oldText = oldContainer ? oldContainer.innerText : "";
 
     clickable.scrollIntoView({ behavior: "smooth", block: "center" });
-    await this.heuristics.sleepJitter(200, 400);
+    if (this.heuristics.sleepJitter) {
+      await this.heuristics.sleepJitter(200, 400);
+    }
     clickable.click();
 
-    await this.heuristics.sleepJitter(800, 1400);
-    if (oldContainer) {
+    if (this.heuristics.sleepJitter) {
+      await this.heuristics.sleepJitter(800, 1400);
+    }
+    if (oldContainer && this.heuristics.waitForContentChange) {
       await this.heuristics.waitForContentChange(oldContainer, oldText, 2500);
     }
   }
 
-  /**
-   * Extract full listing details from active Indeed detail pane.
-   * @returns {Object}
-   */
   extractActiveJobDetails() {
     const descContainer = document.querySelector([
       "#jobDescriptionText",
@@ -101,19 +88,19 @@ class IndeedAdapter {
       "#jobDescriptionTitle"
     ].join(", "));
 
-    const titleEl = document.querySelector("h2.jobsearch-JobInfoHeader-title, h1[data-testid=\"jobsearch-JobInfoHeader-title\"]");
-    const companyEl = document.querySelector("div[data-testid=\"inlineHeader-companyName\"] a, div[data-testid=\"inlineHeader-companyName\"]");
+    const titleEl = document.querySelector("h2.jobsearch-JobInfoHeader-title, h1[data-testid=\"jobsearch-JobInfoHeader-title\"], h1");
+    const companyEl = document.querySelector("div[data-testid=\"inlineHeader-companyName\"] a, div[data-testid=\"inlineHeader-companyName\"], .jobsearch-InlineCompanyRating div");
     const locationEl = document.querySelector("div[data-testid=\"inlineHeader-companyLocation\"]");
     const salaryEl = document.querySelector("#salaryInfoAndJobType, div[data-testid=\"jobsearch-OtherJobDetailsContainer\"]");
     const applyButton = document.querySelector("#applyButtonLinkContainer button, a[data-testid=\"apply-button\"]");
 
-    const descriptionText = descContainer ? (descContainer.innerText || descContainer.textContent).trim() : "";
+    const descriptionText = descContainer ? (descContainer.innerText || descContainer.textContent).trim() : (document.body.innerText || "");
     const extractedSkills = this.parseSkillsFromText(descriptionText);
     const extractedResponsibilities = this.parseResponsibilities(descriptionText);
     const salarySnippet = this.extractSalary(descriptionText, salaryEl?.innerText || "");
 
     const urlMatch = window.location.href.match(/jk=([a-zA-Z0-9]+)/) || window.location.pathname.match(/\/viewjob\/([a-zA-Z0-9]+)/);
-    const jobId = urlMatch ? urlMatch[1] : String(Date.now());
+    const jobId = urlMatch ? urlMatch : String(Date.now());
 
     return {
       job_id: jobId,
@@ -152,13 +139,12 @@ class IndeedAdapter {
 
   parseResponsibilities(text) {
     if (!text) return [];
-    const lines = text.split("
-").map(l => l.trim()).filter(Boolean);
+    const lines = text.split("\n").map(l => l.trim()).filter(Boolean);
     const bullets = [];
 
     for (const line of lines) {
-      if (/^[•\-*•‣◦⁃∙]\s+/.test(line) || /^[0-9]+[.)]\s+/.test(line)) {
-        const clean = line.replace(/^[•\-*•‣◦⁃∙0-9.)]+\s+/, "").trim();
+      if (/^[•\-*\u2022\u2023\u25E6\u2043\u2219]\s+/.test(line) || /^[0-9]+[.)]\s+/.test(line)) {
+        const clean = line.replace(/^[•\-*\u2022\u2023\u25E6\u2043\u22190-9.)]+\s+/, "").trim();
         if (clean.length > 20 && clean.length < 300) {
           bullets.push(clean);
         }

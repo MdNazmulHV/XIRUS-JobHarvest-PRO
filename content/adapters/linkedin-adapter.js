@@ -1,6 +1,5 @@
 /**
  * XIRUS-JobHarvest-PRO - LinkedIn Job Search DOM Harvester Adapter
- * Architecture: Resilient Multi-Selector Extraction & Virtual List Handler
  */
 
 class LinkedInAdapter {
@@ -9,69 +8,60 @@ class LinkedInAdapter {
     this.heuristics = new (window.XirusDOMHeuristics || Object)();
   }
 
-  /**
-   * Verify if current page URL matches LinkedIn Jobs environment.
-   * @param {string} url 
-   * @returns {boolean}
-   */
   isMatch(url = window.location.href) {
-    return /linkedin\.com\/jobs/i.test(url);
+    return /linkedin\.com/i.test(url);
   }
 
-  /**
-   * Locate the primary scrollable container holding job cards.
-   * @returns {HTMLElement|null}
-   */
   getJobResultsContainer() {
     return document.querySelector(".jobs-search-results-list") ||
            document.querySelector(".scaffold-layout__list-container") ||
            document.querySelector(".jobs-search__results-list") ||
-           document.querySelector("div[data-view-name=\"job-card\"]");
+           document.querySelector("div[data-view-name=\"job-card\"]") ||
+           document.querySelector(".jobs-search-results");
   }
 
-  /**
-   * Retrieve all job card DOM items currently in the document.
-   * @returns {Array<HTMLElement>}
-   */
   getJobCards() {
-    const cards = Array.from(document.querySelectorAll([
+    const selectors = [
       "li[data-occludable-job-id]",
       "div.job-card-container",
       "li.jobs-search-results__list-item",
-      "div[data-view-name=\"job-card\"]"
-    ].join(", ")));
+      "div[data-view-name=\"job-card\"]",
+      "div.base-card",
+      "li.job-card-container",
+      "div[data-job-id]"
+    ];
 
-    return cards.filter(card => {
+    const elements = Array.from(document.querySelectorAll(selectors.join(", ")));
+    const uniqueCards = [];
+    const seenIds = new Set();
+
+    elements.forEach(card => {
       const id = this.extractJobIdFromCard(card);
-      return id && id.length > 0;
+      if (id && !seenIds.has(id)) {
+        seenIds.add(id);
+        uniqueCards.push(card);
+      }
     });
+
+    return uniqueCards;
   }
 
-  /**
-   * Extract unique LinkedIn job identifier.
-   * @param {HTMLElement} cardEl 
-   * @returns {string}
-   */
   extractJobIdFromCard(cardEl) {
     if (!cardEl) return "";
     return cardEl.getAttribute("data-occludable-job-id") ||
            cardEl.getAttribute("data-job-id") ||
-           (cardEl.closest("li") && cardEl.closest("li").getAttribute("data-occludable-job-id")) ||
+           cardEl.closest("li")?.getAttribute("data-occludable-job-id") ||
            cardEl.querySelector("[data-job-id]")?.getAttribute("data-job-id") ||
-           cardEl.querySelector("a[href*=\"/jobs/view/\"]")?.href.match(/\/jobs\/view\/([0-9]+)/)?.[1] ||
+           cardEl.querySelector("a[href*=\"/jobs/view/\"]")?.href.match(/\/jobs\/view\/([0-9]+)/)?. ||
+           cardEl.querySelector("a[href*=\"currentJobId=\"]")?.href.match(/currentJobId=([0-9]+)/)?. ||
            "";
   }
 
-  /**
-   * Extract high-level card metadata prior to detail pane expansion.
-   * @param {HTMLElement} cardEl 
-   * @returns {Object}
-   */
   extractCardMetadata(cardEl) {
     const jobId = this.extractJobIdFromCard(cardEl);
-    const titleEl = cardEl.querySelector(".job-card-list__title, .artdeco-entity-lockup__title a, a[href*=\"/jobs/view/\"]");
-    const companyEl = cardEl.querySelector(".job-card-container__primary-description, .artdeco-entity-lockup__subtitle");
-    const locationEl = cardEl.querySelector(".job-card-container__metadata-item, .artdeco-entity-lockup__caption");
+    const titleEl = cardEl.querySelector(".job-card-list__title, .artdeco-entity-lockup__title a, a[href*=\"/jobs/view/\"], .base-search-card__title");
+    const companyEl = cardEl.querySelector(".job-card-container__primary-description, .artdeco-entity-lockup__subtitle, .base-search-card__subtitle");
+    const locationEl = cardEl.querySelector(".job-card-container__metadata-item, .artdeco-entity-lockup__caption, .job-search-card__location");
     const linkEl = cardEl.querySelector("a[href*=\"/jobs/view/\"]") || titleEl;
 
     return {
@@ -84,58 +74,57 @@ class LinkedInAdapter {
     };
   }
 
-  /**
-   * Click job card and wait for detail pane DOM to hydrate.
-   * @param {HTMLElement} cardEl 
-   */
   async selectJobCard(cardEl) {
-    const clickable = cardEl.querySelector(".job-card-list__title, a[href*=\"/jobs/view/\"], .job-card-container") || cardEl;
-    const oldDetailContainer = document.querySelector(".jobs-search__job-details, .jobs-description-content__text, #job-details");
+    const clickable = cardEl.querySelector(".job-card-list__title, a[href*=\"/jobs/view/\"], .job-card-container, a.base-card__full-link") || cardEl;
+    const oldDetailContainer = document.querySelector(".jobs-search__job-details, .jobs-description-content__text, #job-details, .show-more-less-html__markup");
     const oldText = oldDetailContainer ? oldDetailContainer.innerText : "";
 
     clickable.scrollIntoView({ behavior: "smooth", block: "center" });
-    await this.heuristics.sleepJitter(200, 400);
+    if (this.heuristics.sleepJitter) {
+      await this.heuristics.sleepJitter(200, 400);
+    }
     clickable.click();
 
-    await this.heuristics.sleepJitter(800, 1400);
-    if (oldDetailContainer) {
+    if (this.heuristics.sleepJitter) {
+      await this.heuristics.sleepJitter(800, 1400);
+    }
+    if (oldDetailContainer && this.heuristics.waitForContentChange) {
       await this.heuristics.waitForContentChange(oldDetailContainer, oldText, 2500);
     }
   }
 
-  /**
-   * Extract comprehensive job description and metadata from active pane.
-   * @returns {Object}
-   */
   extractActiveJobDetails() {
     const detailContainer = document.querySelector([
       ".jobs-search__job-details",
       ".jobs-description__container",
       ".jobs-description-content__text",
       "#job-details",
-      ".job-view-layout"
+      ".job-view-layout",
+      ".show-more-less-html__markup",
+      ".description__text"
     ].join(", "));
 
-    const titleEl = document.querySelector(".job-details-jobs-unified-top-card__job-title, .jobs-unified-top-card__job-title, h1.t-24");
-    const companyEl = document.querySelector(".job-details-jobs-unified-top-card__company-name, .jobs-unified-top-card__company-name");
+    const titleEl = document.querySelector(".job-details-jobs-unified-top-card__job-title, .jobs-unified-top-card__job-title, h1.t-24, h1.topcard__title, h1");
+    const companyEl = document.querySelector(".job-details-jobs-unified-top-card__company-name, .jobs-unified-top-card__company-name, a.topcard__org-name-link, .topcard__flavor--black-link");
     const workplaceTypesEl = document.querySelector(".job-details-jobs-unified-top-card__workplace-type, .jobs-unified-top-card__workplace-type");
-    const salaryEl = document.querySelector(".job-details-preferences-and-skills, .job-details-jobs-unified-top-card__job-insight");
-    const applyButton = document.querySelector(".jobs-apply-button, a[data-job-id], .jobs-s-apply a");
+    const salaryEl = document.querySelector(".job-details-preferences-and-skills, .job-details-jobs-unified-top-card__job-insight, .salary");
+    const applyButton = document.querySelector(".jobs-apply-button, a[data-job-id], .jobs-s-apply a, a.apply-button");
 
-    const descriptionText = detailContainer ? (detailContainer.innerText || detailContainer.textContent).trim() : "";
+    const descriptionText = detailContainer ? (detailContainer.innerText || detailContainer.textContent).trim() : (document.body.innerText || "");
+
     const extractedSkills = this.parseSkillsFromText(descriptionText);
     const extractedResponsibilities = this.parseResponsibilities(descriptionText);
     const salarySnippet = this.extractSalary(descriptionText, salaryEl?.innerText || "");
 
     const urlMatch = window.location.href.match(/currentJobId=([0-9]+)/) || window.location.pathname.match(/\/view\/([0-9]+)/);
-    const jobId = urlMatch ? urlMatch[1] : String(Date.now());
+    const jobId = urlMatch ? urlMatch : String(Date.now());
 
     return {
       job_id: jobId,
       platform: "LinkedIn",
       title: titleEl ? titleEl.innerText.trim() : "Unknown Title",
       company: companyEl ? companyEl.innerText.trim() : "Unknown Company",
-      location: document.querySelector(".job-details-jobs-unified-top-card__bullet, .jobs-unified-top-card__bullet")?.innerText.trim() || "Not Specified",
+      location: document.querySelector(".job-details-jobs-unified-top-card__bullet, .jobs-unified-top-card__bullet, .topcard__flavor--bullet")?.innerText.trim() || "Not Specified",
       salary: salarySnippet,
       employment_type: workplaceTypesEl ? workplaceTypesEl.innerText.trim() : "Full-time",
       skills: extractedSkills,
@@ -163,25 +152,22 @@ class LinkedInAdapter {
         found.add(skill);
       }
     }
-
     return Array.from(found);
   }
 
   parseResponsibilities(text) {
     if (!text) return [];
-    const lines = text.split("
-").map(l => l.trim()).filter(Boolean);
+    const lines = text.split("\n").map(l => l.trim()).filter(Boolean);
     const bullets = [];
 
     for (const line of lines) {
-      if (/^[•\-*•‣◦⁃∙]\s+/.test(line) || /^[0-9]+[.)]\s+/.test(line)) {
-        const clean = line.replace(/^[•\-*•‣◦⁃∙0-9.)]+\s+/, "").trim();
+      if (/^[•\-*\u2022\u2023\u25E6\u2043\u2219]\s+/.test(line) || /^[0-9]+[.)]\s+/.test(line)) {
+        const clean = line.replace(/^[•\-*\u2022\u2023\u25E6\u2043\u22190-9.)]+\s+/, "").trim();
         if (clean.length > 20 && clean.length < 300) {
           bullets.push(clean);
         }
       }
     }
-
     return bullets.slice(0, 8);
   }
 

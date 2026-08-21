@@ -1,6 +1,5 @@
 /**
  * XIRUS-JobHarvest-PRO - Cyberpunk Shadow-DOM HUD Overlay Controller
- * Architecture: Isolated DOM Tree, Kinetic Drag Engine, AST Gap Integration & Synthesizer UI
  */
 
 class XirusHUDOverlay {
@@ -10,23 +9,18 @@ class XirusHUDOverlay {
     this.isVisible = true;
     this.isMinimized = false;
 
-    // Component Instances
     this.gapAnalyzer = new (window.XirusGapAnalyzer || Object)();
     this.outreachEngine = new (window.XirusOutreachEngine || Object)();
 
-    // Local State
     this.activeTab = "harvest";
     this.parsedCV = null;
-    this.activeTone = "direct";
     this.selectedJobIndex = 0;
 
     this.init();
   }
 
   init() {
-    if (document.getElementById("xirus-hud-host")) {
-      return;
-    }
+    if (document.getElementById("xirus-hud-host")) return;
 
     this.hostElement = document.createElement("div");
     this.hostElement.id = "xirus-hud-host";
@@ -36,13 +30,11 @@ class XirusHUDOverlay {
     this.render();
     this.attachEventListeners();
     this.setupMessageListener();
-
-    console.info("[XIRUS-PRO] Cyberpunk Shadow-DOM HUD successfully mounted.");
   }
 
   render() {
     const styleEl = document.createElement("style");
-    styleEl.textContent = (window.XirusHUDStyles ? window.XirusHUDStyles.getCSS() : "");
+    styleEl.textContent = window.XirusHUDStyles ? window.XirusHUDStyles.getCSS() : "";
 
     const hudRoot = document.createElement("div");
     hudRoot.className = "xirus-hud-root";
@@ -53,7 +45,7 @@ class XirusHUDOverlay {
         <div class="xirus-brand">
           <div class="xirus-brand-icon"></div>
           <span class="xirus-brand-title">XIRUS // HARVEST PRO</span>
-          <span class="xirus-badge cyan" id="xirus-platform-tag">SEARCH MODE</span>
+          <span class="xirus-badge cyan" id="xirus-platform-tag">READY</span>
         </div>
         <div class="xirus-window-controls">
           <button class="xirus-btn-ctrl" id="xirus-btn-min" title="Minimize">_</button>
@@ -91,12 +83,13 @@ class XirusHUDOverlay {
               <button class="xirus-btn" id="btn-start-harvest" style="flex: 1;">⚡ START HARVEST</button>
               <button class="xirus-btn secondary" id="btn-stop-harvest" style="width: 100px;">HALT</button>
             </div>
+            <div id="harvest-feedback-msg" style="color: #FE007F; font-size: 10px; display: none;"></div>
           </div>
 
           <div class="xirus-card">
-            <div class="xirus-card-header">Active Platform Context</div>
+            <div class="xirus-card-header">Platform Status</div>
             <div class="xirus-row">
-              <span style="color: #888;">Detected Environment:</span>
+              <span style="color: #888;">Active Site:</span>
               <span id="detected-platform-name" style="color: #00F2FE; font-weight: 700;">Scanning...</span>
             </div>
           </div>
@@ -106,28 +99,32 @@ class XirusHUDOverlay {
         <div class="xirus-panel" id="panel-matcher">
           <div class="xirus-card">
             <div class="xirus-card-header">
-              <span>Neural CV AST Ingestion</span>
+              <span>Resume AST Ingestion</span>
               <span class="xirus-badge green" id="cv-status-badge">NO CV LOADED</span>
             </div>
             <div class="xirus-dropzone" id="cv-dropzone">
-              <p style="color: #00F2FE; font-weight: 700; margin-bottom: 4px;">DROP cv.md HERE</p>
-              <p style="color: #666; font-size: 10px;">or click to browse local Markdown resume</p>
-              <input type="file" id="cv-file-input" accept=".md,.txt" style="display: none;">
+              <p style="color: #00F2FE; font-weight: 700; margin-bottom: 4px;">📁 CLICK TO SELECT CV (.MD / .TXT)</p>
+              <p style="color: #888; font-size: 10px;">or drag & drop your Markdown resume file here</p>
+              <input type="file" id="cv-file-input" accept=".md,.markdown,.txt,text/*,*/*" style="display: none;">
             </div>
+            
+            <div style="font-size: 10px; color: #888; margin-top: 6px;">Or Paste Markdown Resume Content:</div>
+            <textarea class="xirus-textarea" id="cv-text-paste" placeholder="# Name&#10;## Skills&#10;JavaScript, React, Python...&#10;## Experience..."></textarea>
+            <button class="xirus-btn" id="btn-parse-cv-text" style="width: 100%; margin-top: 4px;">PARSE PASTED CV</button>
           </div>
 
           <div class="xirus-card" id="match-results-card" style="display: none;">
             <div class="xirus-card-header">
-              <span>ATS Fit Analysis</span>
+              <span>ATS Match Results</span>
               <span class="xirus-badge cyan" id="ats-fit-badge">0% MATCH</span>
             </div>
             <div class="xirus-row">
               <span>Candidate: <b id="cv-candidate-name" style="color: #FFF;">Applicant</b></span>
-              <span>Matched: <b id="cv-skills-matched-count" style="color: #00F2FE;">0</b></span>
+              <span>Matched Skills: <b id="cv-skills-matched-count" style="color: #00F2FE;">0</b></span>
             </div>
-            <div style="font-size: 10px; color: #888; margin-top: 4px;">Matched Skills:</div>
+            <div style="font-size: 10px; color: #888; margin-top: 4px;">Matched:</div>
             <div class="xirus-tag-container" id="matched-skills-tags"></div>
-            <div style="font-size: 10px; color: #888; margin-top: 4px;">Missing Requirements:</div>
+            <div style="font-size: 10px; color: #888; margin-top: 4px;">Missing:</div>
             <div class="xirus-tag-container" id="missing-skills-tags"></div>
           </div>
         </div>
@@ -135,49 +132,49 @@ class XirusHUDOverlay {
         <!-- TAB 3: OUTREACH SYNTHESIZER -->
         <div class="xirus-panel" id="panel-outreach">
           <div class="xirus-card">
-            <div class="xirus-card-header">Synthesis Parameters</div>
+            <div class="xirus-card-header">Synthesis Target</div>
             <div class="xirus-row">
-              <span>Target Job:</span>
+              <span>Job:</span>
               <select class="xirus-select" id="outreach-job-select" style="flex: 1; max-width: 280px;"></select>
             </div>
             <div class="xirus-row">
-              <span>Outreach Tone:</span>
+              <span>Tone:</span>
               <select class="xirus-select" id="outreach-tone-select" style="width: 160px;">
                 <option value="direct">Direct & Impactful</option>
                 <option value="technical">Technical & Precise</option>
                 <option value="casual">Casual & Networking</option>
               </select>
             </div>
-            <button class="xirus-btn" id="btn-synthesize-outreach" style="margin-top: 6px;">🔮 SYNTHESIZE ALL OUTREACH</button>
+            <button class="xirus-btn" id="btn-synthesize-outreach" style="margin-top: 6px;">🔮 GENERATE OUTREACH</button>
           </div>
 
           <div class="xirus-card">
             <div class="xirus-card-header">
-              <span>Cold Email Pitch</span>
-              <button class="xirus-btn secondary" id="btn-copy-email" style="padding: 2px 6px; font-size: 9px;">COPY EMAIL</button>
+              <span>Cold Email</span>
+              <button class="xirus-btn secondary" id="btn-copy-email" style="padding: 2px 6px; font-size: 9px;">COPY</button>
             </div>
-            <div class="xirus-output-box" id="output-email-box">Click Synthesize to generate cold email pitch...</div>
+            <div class="xirus-output-box" id="output-email-box">Click Generate Outreach to create email pitch...</div>
           </div>
 
           <div class="xirus-card">
             <div class="xirus-card-header">
-              <span>LinkedIn InMail Note</span>
-              <button class="xirus-btn secondary" id="btn-copy-inmail" style="padding: 2px 6px; font-size: 9px;">COPY NOTE</button>
+              <span>LinkedIn InMail</span>
+              <button class="xirus-btn secondary" id="btn-copy-inmail" style="padding: 2px 6px; font-size: 9px;">COPY</button>
             </div>
-            <div class="xirus-output-box" id="output-inmail-box" style="max-height: 80px;">Click Synthesize to generate InMail note...</div>
+            <div class="xirus-output-box" id="output-inmail-box" style="max-height: 80px;">Click Generate Outreach to create InMail...</div>
           </div>
         </div>
 
         <!-- TAB 4: EXPORT PANEL -->
         <div class="xirus-panel" id="panel-export">
           <div class="xirus-card">
-            <div class="xirus-card-header">Data Pipeline & Export</div>
+            <div class="xirus-card-header">Data Pipeline</div>
             <div class="xirus-row">
               <span>Captured Records:</span>
               <span class="xirus-stat-number" id="export-records-count">0</span>
             </div>
             <div class="xirus-row" style="margin-top: 6px;">
-              <button class="xirus-btn" id="btn-export-csv" style="flex: 1;">📥 EXPORT RFC-4180 CSV</button>
+              <button class="xirus-btn" id="btn-export-csv" style="flex: 1;">📥 EXPORT CSV</button>
               <button class="xirus-btn secondary" id="btn-clear-memory" style="width: 120px;">CLEAR DATA</button>
             </div>
           </div>
@@ -229,24 +226,25 @@ class XirusHUDOverlay {
 
     this.shadowRoot.querySelectorAll(".xirus-tab").forEach(tabEl => {
       tabEl.addEventListener("click", () => {
-        const targetTab = tabEl.getAttribute("data-tab");
-        this.switchTab(targetTab);
+        this.switchTab(tabEl.getAttribute("data-tab"));
       });
     });
 
     const startBtn = this.shadowRoot.getElementById("btn-start-harvest");
     const stopBtn = this.shadowRoot.getElementById("btn-stop-harvest");
     const limitInput = this.shadowRoot.getElementById("harvest-limit-input");
+    const feedbackMsg = this.shadowRoot.getElementById("harvest-feedback-msg");
 
     startBtn.addEventListener("click", async () => {
-      if (!window.xirusScraper) return;
+      const scraper = window.xirusScraper || new (window.XirusScraperCore || Object)();
       const maxLimit = parseInt(limitInput.value, 10) || 25;
       
+      feedbackMsg.style.display = "none";
       this.updateHarvestStatus("HARVESTING", "magenta");
       startBtn.classList.add("disabled");
 
       try {
-        await window.xirusScraper.startHarvest({
+        await scraper.startHarvest({
           maxJobs: maxLimit,
           onJobCaptured: (job, count, total) => {
             this.updateHarvestProgress(count, total, job.title);
@@ -256,10 +254,13 @@ class XirusHUDOverlay {
             this.updateHarvestProgress(count, total);
           }
         });
-        this.updateHarvestStatus("COMPLETED", "green");
+        const total = scraper.getJobs ? scraper.getJobs().length : 0;
+        this.updateHarvestStatus(total > 0 ? "COMPLETED" : "NO JOBS FOUND", total > 0 ? "green" : "magenta");
       } catch (err) {
         console.error("[XIRUS-PRO] Harvest error:", err);
         this.updateHarvestStatus("ERROR", "magenta");
+        feedbackMsg.innerText = err.message || "Failed to harvest.";
+        feedbackMsg.style.display = "block";
       } finally {
         startBtn.classList.remove("disabled");
       }
@@ -276,28 +277,46 @@ class XirusHUDOverlay {
     const dropzone = this.shadowRoot.getElementById("cv-dropzone");
     const fileInput = this.shadowRoot.getElementById("cv-file-input");
 
-    dropzone.addEventListener("click", () => fileInput.click());
+    dropzone.addEventListener("click", (e) => {
+      e.stopPropagation();
+      fileInput.click();
+    });
+
     fileInput.addEventListener("change", (e) => {
       if (e.target.files && e.target.files[0]) {
-        this.handleCVFile(e.target.files[0]);
+        this.readAndParseCV(e.target.files[0]);
       }
     });
 
-    dropzone.addEventListener("dragover", (e) => {
-      e.preventDefault();
-      dropzone.classList.add("dragover");
+    ["dragenter", "dragover"].forEach(eventName => {
+      dropzone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropzone.classList.add("dragover");
+      });
     });
 
-    dropzone.addEventListener("dragleave", () => {
-      dropzone.classList.remove("dragover");
+    ["dragleave", "drop"].forEach(eventName => {
+      dropzone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropzone.classList.remove("dragover");
+      });
     });
 
     dropzone.addEventListener("drop", (e) => {
-      e.preventDefault();
-      dropzone.classList.remove("dragover");
-      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-        this.handleCVFile(e.dataTransfer.files[0]);
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+        this.readAndParseCV(e.dataTransfer.files[0]);
       }
+    });
+
+    this.shadowRoot.getElementById("btn-parse-cv-text").addEventListener("click", () => {
+      const text = this.shadowRoot.getElementById("cv-text-paste").value;
+      if (!text || text.trim().length === 0) {
+        alert("Please paste your resume markdown text first.");
+        return;
+      }
+      this.processCVText(text);
     });
 
     this.shadowRoot.getElementById("btn-synthesize-outreach").addEventListener("click", () => {
@@ -317,13 +336,12 @@ class XirusHUDOverlay {
     });
 
     this.shadowRoot.getElementById("btn-export-csv").addEventListener("click", async () => {
-      if (window.xirusScraper) {
-        try {
-          await window.xirusScraper.exportToCSV();
-          this.flashButton("btn-export-csv", "DOWNLOADED!");
-        } catch (err) {
-          alert(`Export failed: ${err.message}`);
-        }
+      const scraper = window.xirusScraper || new (window.XirusScraperCore || Object)();
+      try {
+        await scraper.exportToCSV();
+        this.flashButton("btn-export-csv", "DOWNLOADED!");
+      } catch (err) {
+        alert(`Export notice: ${err.message}`);
       }
     });
 
@@ -338,17 +356,22 @@ class XirusHUDOverlay {
 
     const platformLabel = this.shadowRoot.getElementById("detected-platform-name");
     const platformTag = this.shadowRoot.getElementById("xirus-platform-tag");
-    const activePlatform = window.xirusScraper?.activeAdapter?.name || "Active Web Page";
-    platformLabel.innerText = activePlatform;
-    platformTag.innerText = activePlatform.toUpperCase();
+    const activeName = (window.xirusScraper && window.xirusScraper.activeAdapter)
+      ? window.xirusScraper.activeAdapter.name
+      : (window.location.hostname.includes("linkedin") ? "LinkedIn" : window.location.hostname.includes("indeed") ? "Indeed" : "Web Page");
+
+    platformLabel.innerText = activeName;
+    platformTag.innerText = activeName.toUpperCase();
   }
 
   setupMessageListener() {
-    chrome.runtime.onMessage.addListener((message) => {
-      if (message && message.type === "XIRUS_TOGGLE_HUD") {
-        this.toggleVisibility();
-      }
-    });
+    if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.onMessage) {
+      chrome.runtime.onMessage.addListener((message) => {
+        if (message && message.type === "XIRUS_TOGGLE_HUD") {
+          this.toggleVisibility();
+        }
+      });
+    }
   }
 
   toggleVisibility() {
@@ -374,7 +397,6 @@ class XirusHUDOverlay {
     this.shadowRoot.querySelectorAll(".xirus-tab").forEach(t => {
       t.classList.toggle("active", t.getAttribute("data-tab") === tabKey);
     });
-
     this.shadowRoot.querySelectorAll(".xirus-panel").forEach(p => {
       p.classList.toggle("active", p.id === `panel-${tabKey}`);
     });
@@ -401,32 +423,41 @@ class XirusHUDOverlay {
     if (exportCount) exportCount.innerText = String(current);
   }
 
-  handleCVFile(file) {
+  readAndParseCV(file) {
     const reader = new FileReader();
     reader.onload = (e) => {
       const text = e.target.result;
-      this.parsedCV = this.gapAnalyzer.parseMarkdownCV(text);
-
-      const statusBadge = this.shadowRoot.getElementById("cv-status-badge");
-      statusBadge.innerText = "CV LOADED (AST READY)";
-      statusBadge.className = "xirus-badge cyan";
-
-      const candidateName = this.shadowRoot.getElementById("cv-candidate-name");
-      candidateName.innerText = this.parsedCV.name || "Candidate";
-
-      this.runGapMatching();
+      this.processCVText(text);
     };
     reader.readAsText(file);
+  }
+
+  processCVText(text) {
+    if (!this.gapAnalyzer.parseMarkdownCV) {
+      this.gapAnalyzer = new (window.XirusGapAnalyzer || Object)();
+    }
+
+    this.parsedCV = this.gapAnalyzer.parseMarkdownCV(text);
+
+    const statusBadge = this.shadowRoot.getElementById("cv-status-badge");
+    statusBadge.innerText = "CV LOADED (AST READY)";
+    statusBadge.className = "xirus-badge cyan";
+
+    const candidateName = this.shadowRoot.getElementById("cv-candidate-name");
+    candidateName.innerText = this.parsedCV.name || "Candidate";
+
+    this.runGapMatching();
   }
 
   runGapMatching() {
     if (!this.parsedCV) return;
 
-    const jobs = window.xirusScraper ? window.xirusScraper.getJobs() : [];
+    const scraper = window.xirusScraper;
+    const jobs = scraper ? scraper.getJobs() : [];
     const targetJob = jobs[this.selectedJobIndex] || {
-      title: document.title,
-      full_description: document.body.innerText,
-      skills: ["JavaScript", "React", "TypeScript", "Node.js"]
+      title: document.title || "Software Engineer",
+      full_description: document.body ? document.body.innerText : "",
+      skills: ["JavaScript", "React", "TypeScript", "Node.js", "Python"]
     };
 
     const gapReport = this.gapAnalyzer.analyzeFit(this.parsedCV, targetJob);
@@ -448,7 +479,8 @@ class XirusHUDOverlay {
 
   refreshJobListDropdown() {
     const select = this.shadowRoot.getElementById("outreach-job-select");
-    const jobs = window.xirusScraper ? window.xirusScraper.getJobs() : [];
+    const scraper = window.xirusScraper;
+    const jobs = scraper ? scraper.getJobs() : [];
     if (!select) return;
 
     select.innerHTML = "";
@@ -471,15 +503,20 @@ class XirusHUDOverlay {
   }
 
   synthesizeOutreach() {
-    const jobs = window.xirusScraper ? window.xirusScraper.getJobs() : [];
+    const scraper = window.xirusScraper;
+    const jobs = scraper ? scraper.getJobs() : [];
     const targetJob = jobs[this.selectedJobIndex] || {
-      title: "Senior Full Stack Engineer",
-      company: "Tech Vanguard",
-      skills: ["React", "TypeScript", "Node.js", "AWS"]
+      title: "Senior Software Engineer",
+      company: "Engineering Team",
+      skills: ["React", "TypeScript", "Node.js", "Python"]
     };
 
     const toneSelect = this.shadowRoot.getElementById("outreach-tone-select");
     const selectedTone = toneSelect ? toneSelect.value : "direct";
+
+    if (!this.outreachEngine.synthesizeColdEmail) {
+      this.outreachEngine = new (window.XirusOutreachEngine || Object)();
+    }
 
     const gapReport = this.gapAnalyzer.analyzeFit(this.parsedCV || { skills: ["React", "TypeScript", "Node.js"] }, targetJob);
     
