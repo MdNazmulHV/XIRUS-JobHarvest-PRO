@@ -3,6 +3,13 @@
 
 ![JobHarvest preview](docs/preview.png)
 
+## Contents
+
+- [Install](#install)
+- [Support](#support)
+- [Security](#security)
+- [বাংলায়](#বাংলায়)
+
 > Neural CV Matcher & Cyberpunk Cold Outreach Synthesizer (Chromium MV3 Extension)
 
 ## Core Features
