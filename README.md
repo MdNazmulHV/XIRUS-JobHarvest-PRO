@@ -12,3 +12,14 @@
 1. Open Chromium, Chrome, or Brave and navigate to `chrome://extensions`.
 2. Enable **Developer mode** in the top-right corner.
 3. Click **Load unpacked** and select the `XIRUS-JobHarvest-PRO` directory.
+
+## FAQ
+
+**Is it free?**
+Yes. Download the latest release from this repository.
+
+**Does it need an account?**
+No account is needed to install the extension.
+
+**Where do I report a problem?**
+Open an issue in this repository with the page link and what happened.
