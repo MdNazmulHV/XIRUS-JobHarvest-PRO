@@ -27,3 +27,7 @@ No account is needed to install the extension.
 
 **Where do I report a problem?**
 Open an issue in this repository with the page link and what happened.
+
+## বাংলায়
+
+আমি মো. নাজমুল হাসান ভূঁইয়া, টাঙ্গাইল থেকে। MBSTU তে BBA Management পড়ছি। AI দিয়ে vibe coding করে মানুষের কাজে লাগে এমন টুল আর ওয়েবসাইট বানাই।
