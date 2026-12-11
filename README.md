@@ -1,5 +1,8 @@
 # ⚡ XIRUS-JobHarvest-PRO
 ![Release](https://img.shields.io/github/v/release/MdNazmulHV/XIRUS-JobHarvest-PRO) ![License](https://img.shields.io/github/license/MdNazmulHV/XIRUS-JobHarvest-PRO) ![Stars](https://img.shields.io/github/stars/MdNazmulHV/XIRUS-JobHarvest-PRO)
+
+![JobHarvest preview](docs/preview.png)
+
 > Neural CV Matcher & Cyberpunk Cold Outreach Synthesizer (Chromium MV3 Extension)
 
 ## Core Features
